@@ -1,6 +1,6 @@
 "use strict";
 /* MandateLab Week 1 — all logic client-side. No network calls, no storage of
-   secrets or emails. Waitlist form is a labelled local demo (see TODO in HTML). */
+   secrets. Waitlist signups go to Kit via its embed in index.html. */
 
 const $ = (id) => document.getElementById(id);
 const enc = new TextEncoder();
@@ -146,16 +146,4 @@ for (const id of ["gst-amount", "gst-mode", "gst-rate", "gst-supply", "gst-fee",
   $(id).addEventListener("input", gstCalc);
 gstCalc();
 
-/* ---- waitlist: local demo only, sends/stores nothing ---- */
-$("wl-form").addEventListener("submit", (e) => {
-  e.preventDefault();
-  const email = $("wl-email").value.trim();
-  const msg = $("wl-msg");
-  msg.className = "wl-msg show";
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    msg.textContent = "That doesn't look like an email address — check it and try again. (Nothing was sent or stored.)";
-    return;
-  }
-  msg.textContent = "Local preview only: the waitlist provider isn't connected yet, so this email was " +
-    "not sent or stored anywhere. Once KP approves a free provider, this form will actually record signups.";
-});
+/* waitlist handled by Kit embed in index.html */
