@@ -1,0 +1,1 @@
+{"description":"Free lite utilities from MandateLab: Razorpay webhook/checkout signature verification and GST split math. No dependencies.","engines":{"node":">=18"},"license":"MIT","main":"index.js","name":"mandatelab-lite","private":true,"scripts":{"test":"node --test"},"version":"0.1.0"}

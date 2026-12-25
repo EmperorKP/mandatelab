@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MandateLab — Test Razorpay subscriptions like production, on localhost</title>
+<meta name="description" content="Signed webhook fixtures, a signature debugger, and a UPI AutoPay lifecycle simulator for Next.js/Express. Free in-browser tools: Razorpay webhook signature tester and GST pricing calculator for SaaS.">
+<link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+
+<header>
+  <div class="wrap topbar">
+    <a class="logo" href="#">mandatelab<span class="dot">.</span></a>
+    <span class="local-tag">WEEK 1 · LOCAL PREVIEW · NOT PUBLISHED</span>
+    <nav>
+      <a href="#tools">Free tools</a>
+      <a href="#kit">The kit</a>
+      <a href="#guides">Guides</a>
+      <a href="#pricing">Pricing</a>
+      <a href="#waitlist">Waitlist</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <div class="hero">
+    <p class="kicker">Razorpay subscriptions · webhook testing · local-first</p>
+    <h1>Your Razorpay subscription broke in production. Test it like production — on localhost.</h1>
+    <p class="lede">Signed webhook fixtures, a signature debugger, and a full UPI AutoPay lifecycle
+    simulator for Next.js/Express. No tunnels, no leaked secrets, no 2&nbsp;a.m. reconciliation surprises.</p>
+    <div class="cta-row">
+      <a class="btn" href="#tools">Try the free tools</a>
+      <a class="btn ghost" href="#waitlist">Join the waitlist</a>
+    </div>
+    <p class="hero-note">Free tools run 100% in your browser. Nothing you paste is sent anywhere.</p>
+  </div>
+
+  <div class="traps">
+    <div class="trap">
+      <span class="n">TRAP 01</span>
+      <h3>The signature that never matches</h3>
+      <p>Your JSON middleware parsed the body, you re-stringified it, and the bytes changed.
+      Razorpay signed the raw body — not your object.
+      <a href="guides/razorpay-webhook-signature-verification-failing.md">Read the guide →</a></p>
+    </div>
+    <div class="trap">
+      <span class="n">TRAP 02</span>
+      <h3>Pending, then halted, then silence</h3>
+      <p>Retries exhaust, the subscription halts, invoices keep generating but nothing
+      auto-charges — and past charges are never re-attempted.
+      <a href="guides/razorpay-subscription-halted-pending-upi-autopay.md">Read the guide →</a></p>
+    </div>
+    <div class="trap">
+      <span class="n">TRAP 03</span>
+      <h3>The same event, twice</h3>
+      <p>Delivery is at-least-once and out of order. Without dedupe on
+      <span class="mono">x-razorpay-event-id</span>, you fulfil twice.
+      <a href="guides/duplicate-out-of-order-razorpay-webhooks-idempotency.md">Read the guide →</a></p>
+    </div>
+  </div>
+
+  <!-- 01 FREE TOOLS -->
+  <section id="tools">
+    <div class="sec-head"><span class="sec-num">01</span><h2>Free tools</h2></div>
+    <p class="sec-sub">Both tools are client-side only. Secrets and payloads never leave your device,
+    are never stored, and this page makes no network calls with them. Use test-mode secrets when you can.</p>
+
+    <div class="tool" id="sig-tool">
+      <div class="tool-head">
+        <h3>Razorpay signature tester</h3>
+        <span class="where">WEBCRYPTO HMAC-SHA256 · IN-BROWSER</span>
+      </div>
+      <div class="tool-body">
+        <div class="seg" role="group" aria-label="Signature type">
+          <button type="button" id="mode-webhook" aria-pressed="true">Webhook signature</button>
+          <button type="button" id="mode-checkout" aria-pressed="false">Checkout payment signature</button>
+        </div>
+
+        <div id="webhook-fields">
+          <div class="field">
+            <label for="wh-body">Raw webhook body <span class="hint">— paste exactly as received, before any JSON parsing</span></label>
+            <textarea id="wh-body" spellcheck="false" placeholder='{"event":"subscription.charged","payload":{...}}'></textarea>
+          </div>
+          <div class="grid2">
+            <div class="field">
+              <label for="wh-secret">Webhook secret <span class="hint">— the one you set on the webhook, not your API key secret</span></label>
+              <input type="password" id="wh-secret" autocomplete="off" placeholder="whsec_…">
+            </div>
+            <div class="field">
+              <label for="wh-sig">X-Razorpay-Signature header</label>
+              <input type="text" id="wh-sig" autocomplete="off" spellcheck="false" placeholder="64 hex characters">
+            </div>
+          </div>
+        </div>
+
+        <div id="checkout-fields" hidden>
+          <div class="grid2">
+            <div class="field">
+              <label for="co-order">order_id <span class="hint">— from your server/DB, not the browser</span></label>
+              <input type="text" id="co-order" autocomplete="off" spellcheck="false" placeholder="order_…">
+            </div>
+            <div class="field">
+              <label for="co-payment">razorpay_payment_id</label>
+              <input type="text" id="co-payment" autocomplete="off" spellcheck="false" placeholder="pay_…">
+            </div>
+            <div class="field">
+              <label for="co-secret">Key secret <span class="hint">— test-mode secret strongly preferred</span></label>
+              <input type="password" id="co-secret" autocomplete="off">
+            </div>
+            <div class="field">
+              <label for="co-sig">razorpay_signature</label>
+              <input type="text" id="co-sig" autocomplete="off" spellcheck="false" placeholder="64 hex characters">
+            </div>
+          </div>
+          <p style="color:var(--muted);font-size:14px;margin:0 0 6px">Checkout signs
+          <span class="mono">order_id + "|" + razorpay_payment_id</span> with your <em>key secret</em>.
+          Webhooks sign the <em>raw body</em> with your <em>webhook secret</em>. Mixing the two up is the classic failure.</p>
+        </div>
+
+        <div class="cta-row">
+          <button class="btn" type="button" id="verify-btn">Verify signature</button>
+          <button class="btn ghost" type="button" id="selftest-btn">Load self-test fixture</button>
+        </div>
+        <div class="result" id="sig-result" role="status" aria-live="polite"></div>
+
+        <details>
+          <summary>Why “raw body” matters</summary>
+          <p>Razorpay computes <span class="mono">HMAC-SHA256(webhook_secret, raw_request_body)</span> and sends it
+          in the <span class="mono">X-Razorpay-Signature</span> header. HMAC signs bytes, not objects. If a JSON
+          parser runs first and you rebuild a string from the parsed object, key order, whitespace, escaped
+          characters, or number formatting can change — and the signature will never match, even with the
+          correct secret. Capture the raw bytes, verify, <em>then</em> parse. Razorpay's own docs say it in
+          bold: do not parse or cast the webhook request body.
+          (<a href="https://razorpay.com/docs/webhooks/validate-test" rel="noopener">Razorpay: Validate and Test Webhooks</a>)</p>
+          <p>If verification fails here, this tool also checks whether the signature matches a
+          <em>re-stringified</em> version of your JSON — if it does, your server is signing the wrong bytes.</p>
+        </details>
+        <details>
+          <summary>Self-test fixture (known vector)</summary>
+          <p>The button above loads a fixed body + secret whose expected signature is
+          <code>42079295dd8fa774e4718b1000b4549d941bdc664bbb6114cea6cfc4a44bc036</code>.
+          If Verify says “match”, the in-browser HMAC is correct. Pretty-printing that body changes the
+          signature — try it and watch the diagnosis catch it.</p>
+        </details>
+      </div>
+    </div>
+
+    <div class="tool" id="gst-tool">
+      <div class="tool-head">
+        <h3>GST pricing calculator for SaaS</h3>
+        <span class="where">ASSUMPTIONS SHOWN · NOT TAX ADVICE</span>
+      </div>
+      <div class="tool-body">
+        <div class="grid3">
+          <div class="field">
+            <label for="gst-amount">Price (₹)</label>
+            <input type="number" id="gst-amount" value="999" min="0" step="any">
+          </div>
+          <div class="field">
+            <label for="gst-mode">Price is</label>
+            <select id="gst-mode">
+              <option value="inclusive" selected>GST-inclusive (customer pays this)</option>
+              <option value="exclusive">GST-exclusive (add GST on top)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="gst-rate">GST rate</label>
+            <select id="gst-rate">
+              <option value="0">0%</option>
+              <option value="5">5%</option>
+              <option value="12">12%</option>
+              <option value="18" selected>18% (typical SaaS)</option>
+              <option value="28">28%</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="gst-supply">Place of supply</label>
+            <select id="gst-supply">
+              <option value="intra" selected>Same state → CGST + SGST</option>
+              <option value="inter">Different state → IGST</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="gst-fee">Gateway fee % <span class="hint">— before GST on the fee</span></label>
+            <input type="number" id="gst-fee" value="2" min="0" step="any">
+          </div>
+          <div class="field">
+            <label for="gst-fee-gst">GST on fee %</label>
+            <input type="number" id="gst-fee-gst" value="18" min="0" step="any">
+          </div>
+        </div>
+        <table class="out" id="gst-out" aria-live="polite"></table>
+        <div class="callout"><strong>Assumptions — check yours</strong><br>
+          Default fee 2% + 18% GST on the fee = 2.36% effective, charged on the amount the customer
+          pays. Your Razorpay plan, payment method (UPI/cards/international), and GST registration
+          status change the real numbers. This is arithmetic, not tax advice — confirm rates and
+          place-of-supply rules with your CA.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 02 THE KIT -->
+  <section id="kit">
+    <div class="sec-head"><span class="sec-num">02</span><h2>What's in the kit vs free</h2></div>
+    <p class="sec-sub">The free tools solve one event at a time. The kit tests the whole lifecycle —
+    the part that actually breaks at 2&nbsp;a.m. Week 1 is validation: the kit is built only if
+    developers actually want it.</p>
+    <div class="rows">
+      <div class="row"><span class="idx">K1</span><h3>Signed fixture generator</h3>
+        <p>Correctly HMAC-signed payloads for payment, order, subscription, refund and invoice events — generated locally with your own test secret.</p><span class="tag kit">KIT</span></div>
+      <div class="row"><span class="idx">K2</span><h3>Signature debugger</h3>
+        <p>Raw-body vs re-stringified mismatch, order-vs-subscription payload traps, plain-English diagnosis.</p><span class="tag free">FREE TOOL ↑</span></div>
+      <div class="row"><span class="idx">K3</span><h3>UPI AutoPay lifecycle simulator</h3>
+        <p>Step a subscription through authenticated → active → pending → halted → cancelled, including mandate rejection and halted recovery.</p><span class="tag kit">KIT</span></div>
+      <div class="row"><span class="idx">K4</span><h3>Replay + idempotency harness</h3>
+        <p>Fire duplicate, out-of-order and late events at your local handler; assert it dedupes on <span class="mono">x-razorpay-event-id</span> and never double-fulfils.</p><span class="tag kit">KIT</span></div>
+      <div class="row"><span class="idx">K5</span><h3>Copy-in handler templates</h3>
+        <p>Next.js App Router + Express: raw-body verification, dedupe table schema, subscription state machine, reconciliation sketch.</p><span class="tag kit">KIT</span></div>
+      <div class="row"><span class="idx">K6</span><h3>GST pricing calculator</h3>
+        <p>Inclusive/exclusive pricing, CGST+SGST vs IGST, net after gateway fee.</p><span class="tag free">FREE TOOL ↑</span></div>
+      <div class="row"><span class="idx">K7</span><h3>Go-live checklist + tests</h3>
+        <p>KYC/website-review checklist, test→live key switch, secret hygiene — plus an automated test suite against the fixtures.</p><span class="tag kit">KIT</span></div>
+    </div>
+    <div class="callout"><strong>Honest limits</strong><br>
+      MandateLab is not affiliated with, endorsed by, or connected to Razorpay. It is a testing
+      toolkit, not tax, legal, or compliance advice. Fixtures are verified against test-mode
+      behaviour and Razorpay's published docs; live-mode behaviour can differ, which is why the
+      kit ships a go-live checklist instead of promises.</div>
+  </section>
+
+  <!-- 03 GUIDES -->
+  <section id="guides">
+    <div class="sec-head"><span class="sec-num">03</span><h2>Guides</h2></div>
+    <p class="sec-sub">The three failures that generate the support tickets, written from Razorpay's
+    own documentation. No stats theatre — just the mechanism and the fix.</p>
+    <div class="rows">
+      <div class="guide-row"><span class="idx mono">G1</span>
+        <div><h3><a href="guides/razorpay-webhook-signature-verification-failing.md">Razorpay webhook signature verification failing? It's probably the raw body</a></h3>
+        <p>Webhook secret vs key secret, parse-then-restringify, and how to capture raw bytes in Express and Next.js.</p></div>
+        <span class="tag free">FREE</span></div>
+      <div class="guide-row"><span class="idx mono">G2</span>
+        <div><h3><a href="guides/razorpay-subscription-halted-pending-upi-autopay.md">Subscription pending, then halted: the UPI AutoPay mandate lifecycle</a></h3>
+        <p>What each state means, why halted subscriptions keep generating invoices, and how recovery actually works.</p></div>
+        <span class="tag free">FREE</span></div>
+      <div class="guide-row"><span class="idx mono">G3</span>
+        <div><h3><a href="guides/duplicate-out-of-order-razorpay-webhooks-idempotency.md">Duplicate and out-of-order webhooks: idempotency that holds</a></h3>
+        <p>Dedupe on the event ID, make the business effect idempotent too, and guard state transitions against stale events.</p></div>
+        <span class="tag free">FREE</span></div>
+    </div>
+  </section>
+
+  <!-- 04 PRICING -->
+  <section id="pricing">
+    <div class="sec-head"><span class="sec-num">04</span><h2>Pricing</h2></div>
+    <p class="sec-sub">One-time, no subscription to test your subscriptions. Not on sale yet —
+    Week 1 is a validation gate, and the waitlist decides whether the kit gets built.</p>
+    <div class="price-grid">
+      <div class="plan">
+        <div class="name">Solo</div>
+        <div class="amt">$39</div>
+        <div class="per">one-time · 1 developer · unlimited own projects</div>
+        <ul>
+          <li>Full fixture generator + lifecycle simulator</li>
+          <li>Replay/idempotency harness</li>
+          <li>Next.js + Express handler templates</li>
+          <li>12 months of updates</li>
+        </ul>
+      </div>
+      <div class="plan">
+        <div class="name">Team</div>
+        <div class="amt">$79</div>
+        <div class="per">one-time · up to 5 developers · client work OK</div>
+        <ul>
+          <li>Everything in Solo</li>
+          <li>Use across client projects</li>
+          <li>12 months of updates</li>
+          <li>Priority issue triage</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 05 WAITLIST -->
+  <section id="waitlist">
+    <div class="sec-head"><span class="sec-num">05</span><h2>Waitlist</h2></div>
+    <div class="waitlist">
+      <div>
+        <p class="sec-sub" style="margin-top:0">One email when the kit is ready to test, plus the
+        go-live checklist. No newsletter treadmill, no selling your address. If the validation
+        signal is weak, the kit doesn't get built and the free tools stay free.</p>
+        <!-- TODO(KP approval): wire to the free waitlist provider KP chooses
+             (e.g. a free-tier form/email provider). Until then this form is a
+             local demo only: it sends nothing and stores nothing. -->
+        <form class="wl-form" id="wl-form" novalidate>
+          <input type="email" id="wl-email" placeholder="you@company.dev" autocomplete="email" aria-label="Email address">
+          <button class="btn" type="submit">Notify me</button>
+        </form>
+        <p class="wl-msg" id="wl-msg" role="status" aria-live="polite"></p>
+      </div>
+      <div>
+        <p class="mono" style="font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:0 0 10px">What happens next</p>
+        <div class="rows">
+          <div class="row" style="grid-template-columns:32px 1fr"><span class="idx">1</span><p><strong>Week 1:</strong> free tools + guides. Waitlist signal measured honestly.</p></div>
+          <div class="row" style="grid-template-columns:32px 1fr"><span class="idx">2</span><p><strong>If signal:</strong> kit v1 built, waitlist gets first access.</p></div>
+          <div class="row" style="grid-template-columns:32px 1fr"><span class="idx">3</span><p><strong>If no signal:</strong> no kit. Tools and guides stay up, free.</p></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <p class="fine"><strong>MandateLab</strong> is an independent developer tool. Not affiliated with,
+    endorsed by, or connected to Razorpay Software Private Limited. Razorpay is a trademark of its
+    owner. Nothing here is tax, legal, or compliance advice. Free tools run entirely in your
+    browser; secrets you paste are never transmitted or stored by this page.</p>
+    <p class="mono" style="font-size:12px">WEEK 1 LOCAL PREVIEW — NOT PUBLISHED · ₹0 SPENT</p>
+  </div>
+</footer>
+
+<script src="assets/app.js"></script>
+</body>
+</html>
